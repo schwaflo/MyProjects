@@ -1,169 +1,200 @@
 (() => {
-  const track = document.querySelector(".track");
-  if (!track) return;
-
-  const cards = [...track.querySelectorAll(".card")];
-  const imgs = cards.map((c) => c.querySelector(".card-media img"));
-  const medias = cards.map((c) => c.querySelector(".card-media"));
-  const ticksEl = document.querySelector(".timeline-ticks");
-  const timeline = document.querySelector(".timeline");
-  const fill = document.querySelector(".timeline-fill");
-  const currentEl = document.getElementById("current");
-  const totalEl = document.getElementById("total");
-  const [prevBtn, nextBtn] = document.querySelectorAll(".nav-btn");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pad = (n) => String(n).padStart(2, "0");
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  let centers = [];
-  let step = 1;
-  let active = -1;
-  let ticking = false;
+  /**
+   * One slider = a [data-slider] root containing a .track with link items.
+   * data-slider="center": active item sits in the middle, neighbours shrink + dim (projects).
+   * data-slider="start":  items align left, several are visible, no scaling (tools).
+   */
+  function initSlider(root) {
+    const track = root.querySelector(".track");
+    if (!track) return;
+    const center = root.dataset.slider === "center";
+    const items = [...track.children].filter((el) => el.tagName === "A");
+    if (!items.length) return;
+    const imgs = items.map((el) => el.querySelector("img"));
+    const medias = items.map((el) => el.querySelector("img")?.parentElement);
+    const currentEl = root.querySelector(".js-current");
+    const totalEl = root.querySelector(".js-total");
+    const fill = root.querySelector(".js-fill");
+    const ticksEl = root.querySelector(".timeline-ticks");
+    const prevBtn = root.querySelector('.nav-btn[data-dir="-1"]');
+    const nextBtn = root.querySelector('.nav-btn[data-dir="1"]');
 
-  /* ---------- timeline ticks ---------- */
-  timeline.style.setProperty("--n", cards.length);
-  totalEl.textContent = pad(cards.length);
-  const ticks = cards.map((card, i) => {
-    const li = document.createElement("li");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = card.dataset.date || pad(i + 1);
-    btn.setAttribute("aria-label", `Projekt ${i + 1}: ${card.querySelector("h2").textContent}`);
-    btn.addEventListener("click", () => goTo(i));
-    li.append(btn);
-    ticksEl.append(li);
-    return li;
-  });
+    let anchors = []; // scroll position at which each item is "active"
+    let centers = [];
+    let step = 1;
+    let active = -1;
+    let ticking = false;
 
-  /* ---------- measuring (only on resize, never per frame) ---------- */
-  function measure() {
-    centers = cards.map((c) => c.offsetLeft + c.offsetWidth / 2);
-    step = cards.length > 1 ? centers[1] - centers[0] : 1;
-    render();
-  }
+    if (totalEl) totalEl.textContent = pad(items.length);
+    root.style.setProperty("--n", items.length);
 
-  /* ---------- per-frame visuals: transforms + one CSS var ---------- */
-  function render() {
-    ticking = false;
-    const mid = track.scrollLeft + track.clientWidth / 2;
-    for (let i = 0; i < cards.length; i++) {
-      let p = (centers[i] - mid) / step; // -1 = left neighbour, 0 = center, 1 = right
-      if (p > 2) p = 2; else if (p < -2) p = -2;
-      const k = Math.min(Math.abs(p), 1);
-      cards[i].style.transform = `scale(${(1 - k * 0.1).toFixed(4)})`;
-      cards[i].style.setProperty("--k", k.toFixed(3));
-      if (!reduceMotion) imgs[i].style.transform = `translate3d(${(p * -9).toFixed(2)}%,0,0)`;
+    const ticks = ticksEl
+      ? items.map((item, i) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = item.dataset.date || pad(i + 1);
+          btn.setAttribute("aria-label", `${i + 1}: ${item.querySelector("h2, h3")?.textContent ?? ""}`);
+          btn.addEventListener("click", () => goTo(i));
+          li.append(btn);
+          ticksEl.append(li);
+          return li;
+        })
+      : [];
+
+    /* measuring happens only on resize, never per frame */
+    function measure() {
+      const padLeft = parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0;
+      centers = items.map((el) => el.offsetLeft + el.offsetWidth / 2);
+      anchors = items.map((el, i) => (center ? centers[i] - track.clientWidth / 2 : el.offsetLeft - padLeft));
+      step = items.length > 1 ? centers[1] - centers[0] : 1;
+      render();
     }
-    const idx = Math.max(0, Math.min(cards.length - 1, Math.round((mid - centers[0]) / step)));
-    const progress = cards.length > 1 ? (mid - centers[0]) / (centers[cards.length - 1] - centers[0]) : 0;
-    fill.style.setProperty("--progress", Math.max(0, Math.min(1, progress)).toFixed(4));
-    if (idx !== active) setActive(idx);
-  }
 
-  function setActive(idx) {
-    if (active > -1) {
-      cards[active].classList.remove("is-active");
-      ticks[active].classList.remove("is-active");
-      medias[active].style.removeProperty("--mx");
-      medias[active].style.removeProperty("--my");
-    }
-    active = idx;
-    cards[idx].classList.add("is-active");
-    ticks[idx].classList.add("is-active");
-    currentEl.textContent = pad(idx + 1);
-    prevBtn.disabled = idx === 0;
-    nextBtn.disabled = idx === cards.length - 1;
-  }
-
-  const schedule = () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(render); }
-  };
-
-  function goTo(i, smooth = true) {
-    i = Math.max(0, Math.min(cards.length - 1, i));
-    track.scrollTo({ left: centers[i] - track.clientWidth / 2, behavior: smooth && !reduceMotion ? "smooth" : "auto" });
-  }
-
-  track.addEventListener("scroll", schedule, { passive: true });
-  new ResizeObserver(measure).observe(track);
-  prevBtn.addEventListener("click", () => goTo(active - 1));
-  nextBtn.addEventListener("click", () => goTo(active + 1));
-
-  track.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); goTo(active + 1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); goTo(active - 1); }
-  });
-
-  /* ---------- click: side cards come to center instead of opening ---------- */
-  let suppressClick = false;
-  track.addEventListener("click", (e) => {
-    const card = e.target.closest(".card");
-    if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; return; }
-    if (!card) return;
-    const i = cards.indexOf(card);
-    if (i !== active) { e.preventDefault(); goTo(i); }
-  }, true);
-
-  /* ---------- mouse drag (touch + trackpad use native scrolling) ---------- */
-  let drag = null;
-
-  track.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-    drag = { x: e.clientX, start: track.scrollLeft, lastX: e.clientX, lastT: e.timeStamp, v: 0, moved: false, id: e.pointerId };
-  });
-
-  track.addEventListener("pointermove", (e) => {
-    if (drag && e.pointerId === drag.id) {
-      const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) > 4) {
-        drag.moved = true;
-        track.setPointerCapture(e.pointerId);
-        track.classList.add("is-dragging");
+    function render() {
+      ticking = false;
+      const x = track.scrollLeft;
+      const mid = x + track.clientWidth / 2;
+      for (let i = 0; i < items.length; i++) {
+        const p = clamp((centers[i] - mid) / step, -2, 2);
+        if (center) {
+          const k = Math.min(Math.abs(p), 1);
+          items[i].style.transform = `scale(${(1 - k * 0.1).toFixed(4)})`;
+          items[i].style.setProperty("--k", k.toFixed(3));
+        }
+        if (!reduceMotion && imgs[i]) imgs[i].style.transform = `translate3d(${(p * (center ? -9 : -6)).toFixed(2)}%,0,0)`;
       }
-      if (drag.moved) {
-        track.scrollLeft = drag.start - dx;
-        const dt = e.timeStamp - drag.lastT;
-        if (dt > 0) drag.v = 0.8 * ((e.clientX - drag.lastX) / dt) + 0.2 * drag.v;
-        drag.lastX = e.clientX;
-        drag.lastT = e.timeStamp;
+      const max = track.scrollWidth - track.clientWidth;
+      let idx = clamp(Math.round((x - anchors[0]) / step), 0, items.length - 1);
+      if (!center && x >= max - 2) idx = items.length - 1;
+      const progress = center
+        ? (mid - centers[0]) / Math.max(1, centers[items.length - 1] - centers[0])
+        : x / Math.max(1, max);
+      if (fill) fill.style.setProperty("--progress", clamp(progress, 0, 1).toFixed(4));
+      if (prevBtn) prevBtn.disabled = x <= 2;
+      if (nextBtn) nextBtn.disabled = x >= max - 2;
+      if (idx !== active) setActive(idx);
+    }
+
+    function setActive(idx) {
+      if (active > -1) {
+        items[active].classList.remove("is-active");
+        ticks[active]?.classList.remove("is-active");
+        resetHover(active);
       }
-      return;
+      active = idx;
+      items[idx].classList.add("is-active");
+      ticks[idx]?.classList.add("is-active");
+      if (currentEl) currentEl.textContent = pad(idx + 1);
     }
-    // subtle hover parallax on the centered card (fine pointers only)
-    if (e.pointerType !== "mouse" || reduceMotion || active < 0) return;
-    const card = e.target.closest(".card");
-    if (card !== cards[active]) return;
-    const r = card.getBoundingClientRect();
-    medias[active].style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) - 0.5) * -14}px`);
-    medias[active].style.setProperty("--my", `${(((e.clientY - r.top) / r.height) - 0.5) * -10}px`);
-  });
 
-  track.addEventListener("pointerleave", () => {
-    if (active > -1 && !drag) {
-      medias[active].style.removeProperty("--mx");
-      medias[active].style.removeProperty("--my");
+    function resetHover(i) {
+      medias[i]?.style.removeProperty("--mx");
+      medias[i]?.style.removeProperty("--my");
     }
-  });
 
-  const endDrag = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const d = drag;
-    drag = null;
-    if (!d.moved) return;
-    suppressClick = true;
-    setTimeout(() => (suppressClick = false), 0);
-    // fling: project the release velocity a little forward, then snap
-    const recent = e.timeStamp - d.lastT < 80 ? d.v : 0;
-    const projected = track.scrollLeft + track.clientWidth / 2 - recent * 180;
-    let target = Math.round((projected - centers[0]) / step);
-    target = Math.max(active - 2, Math.min(active + 2, target));
-    goTo(target);
-    const release = () => track.classList.remove("is-dragging");
-    if ("onscrollend" in window) track.addEventListener("scrollend", release, { once: true });
-    setTimeout(release, 700);
-  };
-  track.addEventListener("pointerup", endDrag);
-  track.addEventListener("pointercancel", endDrag);
-  track.addEventListener("dragstart", (e) => e.preventDefault());
+    const schedule = () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(render); }
+    };
 
-  measure();
+    function goTo(i) {
+      i = clamp(i, 0, items.length - 1);
+      track.scrollTo({ left: anchors[i], behavior: reduceMotion ? "auto" : "smooth" });
+    }
+
+    // step relative to the real scroll position, so "start" mode never gets stuck
+    // on items that can't reach the left edge near the end of the track
+    function goBy(dir) {
+      if (center) return goTo(active + dir);
+      const x = track.scrollLeft;
+      const i = dir > 0 ? anchors.findIndex((a) => a > x + 2) : anchors.findLastIndex((a) => a < x - 2);
+      if (i > -1) goTo(i);
+    }
+
+    track.addEventListener("scroll", schedule, { passive: true });
+    new ResizeObserver(measure).observe(track);
+    prevBtn?.addEventListener("click", () => goBy(-1));
+    nextBtn?.addEventListener("click", () => goBy(1));
+
+    track.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); goBy(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); goBy(-1); }
+    });
+
+    /* click: in center mode a side card comes to the middle instead of opening */
+    let suppressClick = false;
+    track.addEventListener("click", (e) => {
+      if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; return; }
+      if (!center) return;
+      const i = items.indexOf(e.target.closest("a"));
+      if (i > -1 && i !== active) { e.preventDefault(); goTo(i); }
+    }, true);
+
+    /* mouse drag (touch + trackpad use native scrolling) */
+    let drag = null;
+
+    track.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      drag = { x: e.clientX, start: track.scrollLeft, lastX: e.clientX, lastT: e.timeStamp, v: 0, moved: false, id: e.pointerId };
+    });
+
+    track.addEventListener("pointermove", (e) => {
+      if (drag && e.pointerId === drag.id) {
+        const dx = e.clientX - drag.x;
+        if (!drag.moved && Math.abs(dx) > 4) {
+          drag.moved = true;
+          track.setPointerCapture(e.pointerId);
+          track.classList.add("is-dragging");
+        }
+        if (drag.moved) {
+          track.scrollLeft = drag.start - dx;
+          const dt = e.timeStamp - drag.lastT;
+          if (dt > 0) drag.v = 0.8 * ((e.clientX - drag.lastX) / dt) + 0.2 * drag.v;
+          drag.lastX = e.clientX;
+          drag.lastT = e.timeStamp;
+        }
+        return;
+      }
+      // subtle hover shift of the image under the mouse
+      if (e.pointerType !== "mouse" || reduceMotion) return;
+      const i = items.indexOf(e.target.closest("a"));
+      if (i < 0 || (center && i !== active) || !medias[i]) return;
+      const r = items[i].getBoundingClientRect();
+      medias[i].style.setProperty("--mx", `${((e.clientX - r.left) / r.width - 0.5) * -14}px`);
+      medias[i].style.setProperty("--my", `${((e.clientY - r.top) / r.height - 0.5) * -10}px`);
+    });
+
+    track.addEventListener("pointerout", (e) => {
+      const a = e.target.closest?.("a");
+      if (a && !a.contains(e.relatedTarget)) resetHover(items.indexOf(a));
+    });
+
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      if (!d.moved) return;
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+      // fling: project the release velocity forward, then snap
+      const recent = e.timeStamp - d.lastT < 80 ? d.v : 0;
+      const projected = track.scrollLeft - recent * 180;
+      const target = clamp(Math.round((projected - anchors[0]) / step), active - 2, active + 2);
+      goTo(target);
+      const release = () => track.classList.remove("is-dragging");
+      if ("onscrollend" in window) track.addEventListener("scrollend", release, { once: true });
+      setTimeout(release, 700);
+    };
+    track.addEventListener("pointerup", endDrag);
+    track.addEventListener("pointercancel", endDrag);
+    track.addEventListener("dragstart", (e) => e.preventDefault());
+
+    measure();
+  }
+
+  document.querySelectorAll("[data-slider]").forEach(initSlider);
 })();

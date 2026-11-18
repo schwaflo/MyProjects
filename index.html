@@ -32,10 +32,10 @@
 
     <p class="lead grid-marks">Vibe Coded Tools for different use.</p>
 
-    <section class="projects" aria-label="Projekte">
+    <section class="projects" aria-label="Projekte" data-slider="center">
       <div class="section-head">
         <span>/ Projects</span>
-        <span class="counter" aria-live="polite"><b id="current">01</b> / <span id="total">03</span></span>
+        <span class="counter" aria-live="polite"><b class="js-current">01</b> / <span class="js-total">03</span></span>
       </div>
 
       <div class="frame">
@@ -80,12 +80,74 @@
         </div> <!-- Hier wird .track korrekt geschlossen -->
 
         <div class="timeline" aria-hidden="false">
-          <div class="timeline-rail"><span class="timeline-fill"></span></div>
+          <div class="timeline-rail"><span class="timeline-fill js-fill"></span></div>
           <ol class="timeline-ticks"></ol>
         </div>
       </div> <!-- Hier wird .frame korrekt geschlossen -->
 
       <p class="hint">Swipe &middot; Trackpad &middot; &larr; &rarr;</p>
+    </section>
+
+    <section class="tools" aria-label="Tools" data-slider="start">
+      <div class="section-head">
+        <span>/ Tools</span>
+        <span class="counter" aria-live="polite"><b class="js-current">01</b> / <span class="js-total">04</span></span>
+      </div>
+
+      <div class="tools-frame">
+        <div class="tools-bar">
+          <span>[ FIG. 2 ] &mdash; Toolkit</span>
+          <span class="tools-nav">
+            <button class="nav-btn" data-dir="-1" aria-label="Vorheriges Tool">&larr;</button>
+            <button class="nav-btn" data-dir="1" aria-label="Nächstes Tool">&rarr;</button>
+          </span>
+        </div>
+
+        <!--
+          Neue Tools: einfach eine <a class="tool"> kopieren.
+          href -> Link, img -> Hintergrund (Querformat), .tool-kind -> kurzes Label (WEB, CLI, AI ...).
+        -->
+        <div class="track tools-track" tabindex="0" aria-roledescription="carousel">
+          <a class="tool" href="https://github.com/schwaflo" target="_blank" rel="noopener">
+            <div class="tool-media"><img src="img/t01.svg" alt="" width="480" height="300" draggable="false" decoding="async" loading="lazy"></div>
+            <div class="tool-top"><span class="tool-num">01</span><span class="tool-kind">Web</span></div>
+            <div class="tool-body">
+              <h3>Tool One</h3>
+              <p>Kurze Beschreibung des Tools.</p>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+          <a class="tool" href="https://github.com/schwaflo" target="_blank" rel="noopener">
+            <div class="tool-media"><img src="img/t02.svg" alt="" width="480" height="300" draggable="false" decoding="async" loading="lazy"></div>
+            <div class="tool-top"><span class="tool-num">02</span><span class="tool-kind">AI</span></div>
+            <div class="tool-body">
+              <h3>Tool Two</h3>
+              <p>Kurze Beschreibung des Tools.</p>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+          <a class="tool" href="https://github.com/schwaflo" target="_blank" rel="noopener">
+            <div class="tool-media"><img src="img/t03.svg" alt="" width="480" height="300" draggable="false" decoding="async" loading="lazy"></div>
+            <div class="tool-top"><span class="tool-num">03</span><span class="tool-kind">CLI</span></div>
+            <div class="tool-body">
+              <h3>Tool Three</h3>
+              <p>Kurze Beschreibung des Tools.</p>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+          <a class="tool" href="https://github.com/schwaflo" target="_blank" rel="noopener">
+            <div class="tool-media"><img src="img/t04.svg" alt="" width="480" height="300" draggable="false" decoding="async" loading="lazy"></div>
+            <div class="tool-top"><span class="tool-num">04</span><span class="tool-kind">Web</span></div>
+            <div class="tool-body">
+              <h3>Tool Four</h3>
+              <p>Kurze Beschreibung des Tools.</p>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+        </div>
+
+        <div class="tools-progress" aria-hidden="true"><span class="js-fill"></span></div>
+      </div>
     </section>
 
   </main>
